@@ -119,7 +119,8 @@ body {
 				auth = B.player.isAuthorized ? B.player.isAuthorized() : false;
 			} catch (e) { B.player = null; }
 			B.state = 'ready';
-			push({ t: 'init', ok: true, lang: B.lang, auth: auth, player: !!B.player });
+			B.initEvent = { t: 'init', ok: true, lang: B.lang, auth: auth, player: !!B.player };
+			push(B.initEvent);
 		} catch (e) {
 			B.state = 'none';
 			push({ t: 'init', ok: false, err: String(e) });
@@ -127,7 +128,9 @@ body {
 	};
 
 	// Игра готова к игре: загрузка закончена, игрок может начинать
-	B.ready = function () { try { B.ysdk.features.LoadingAPI.ready(); } catch (e) {} };
+	B.ready = function () { if (B.readySent) return; B.readySent = true; try { B.ysdk.features.LoadingAPI.ready(); } catch (e) {} };
+	// Сцену перезапустили (смена языка): событие init нужно ещё раз, если его уже забрали
+	B.replayInit = function () { if (B.initEvent && B.queue.indexOf(B.initEvent) < 0) B.queue.unshift(B.initEvent); };
 	// Разметка геймплея: start — игрок играет, stop — меню, пауза, реклама
 	B.gameplay = function (on) {
 		try { const g = B.ysdk.features.GameplayAPI; if (g) { if (on) g.start(); else g.stop(); } } catch (e) {}
@@ -190,7 +193,7 @@ body {
 		}
 		const store = () => JSON.parse(localStorage.getItem('yamock_data') || '{}');
 		window.YaGames = { init: () => Promise.resolve({
-			environment: { i18n: { lang: 'ru' } },
+			environment: { i18n: { lang: new URLSearchParams(location.search).get('lang') || 'ru' } },
 			features: {
 				LoadingAPI: { ready: () => console.log('[YaBridge mock] LoadingAPI.ready') },
 				GameplayAPI: { start: () => console.log('[YaBridge mock] gameplay start'), stop: () => console.log('[YaBridge mock] gameplay stop') },
@@ -251,7 +254,7 @@ body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":449760,"index.wasm":39509339},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":471680,"index.wasm":39509339},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
