@@ -96,8 +96,10 @@ body {
 /*
  * Мост между игрой (GDScript) и SDK Яндекс Игр.
  * Игра вызывает YaBridge.* через JavaScriptBridge и раз в кадр забирает события YaBridge.poll().
- * События — массив JSON-объектов: {t: 'init'|'pause'|'resume'|'adopen'|'adclose'|'rewarded'|'data'|'lb', ...}.
+ * События — массив JSON-объектов: {t: 'init'|'pause'|'resume'|'adopen'|'adclose'|'rewarded'|'data'|'lb'|'dialog'|'review'|'shortcut'|'auth', ...}.
  * Для локальной проверки: открыть игру с ?yamock в адресе — подставится заглушка площадки.
+ * Добавки: &lang=en — язык площадки, &guest — игрок не вошёл. Окна оценки и ярлыка заглушка показывает один раз
+ * (отметки yamock_reviewed / yamock_shortcut в localStorage).
  */
 (function () {
 	const B = window.YaBridge = { state: 'loading', ysdk: null, player: null, queue: [], lang: 'ru' };
@@ -152,6 +154,39 @@ body {
 			onError: (err) => push({ t: 'adclose', kind: 'rewarded', tag: tag, shown: false, err: String(err) }),
 		} });
 	};
+	// Окна площадки: оценка игры, ярлык на рабочем столе, вход. На время окна игра на паузе (событие dialog)
+	B.review = function () {
+		const f = B.ysdk && B.ysdk.feedback;
+		if (!f) { push({ t: 'review', shown: false }); return; }
+		f.canReview().then((r) => {
+			if (!r || !r.value) { push({ t: 'review', shown: false }); return; }
+			push({ t: 'dialog' });
+			return f.requestReview().then((x) => push({ t: 'review', shown: true, ok: !!(x && x.feedbackSent) }));
+		}).catch(() => push({ t: 'review', shown: false }));
+	};
+	B.shortcut = function () {
+		const s = B.ysdk && B.ysdk.shortcut;
+		if (!s) { push({ t: 'shortcut', shown: false }); return; }
+		s.canShowPrompt().then((r) => {
+			if (!r || !r.canShow) { push({ t: 'shortcut', shown: false }); return; }
+			push({ t: 'dialog' });
+			return s.showPrompt().then((x) => push({ t: 'shortcut', shown: true, ok: !!(x && x.outcome === 'accepted') }));
+		}).catch(() => push({ t: 'shortcut', shown: false }));
+	};
+	B.auth = function () {
+		const a = B.ysdk && B.ysdk.auth;
+		if (!a) { push({ t: 'auth', ok: false }); return; }
+		push({ t: 'dialog' });
+		a.openAuthDialog()
+			.then(() => B.ysdk.getPlayer())
+			.then((p) => {
+				B.player = p;
+				const ok = p.isAuthorized ? p.isAuthorized() : false;
+				if (B.initEvent) B.initEvent.auth = ok;
+				push({ t: 'auth', ok: ok });
+			})
+			.catch(() => push({ t: 'auth', ok: false }));
+	};
 	// Облачное сохранение: весь прогресс одной строкой JSON под ключом save
 	B.saveData = function (json, flush) {
 		if (!B.player) return;
@@ -192,6 +227,8 @@ body {
 			setTimeout(() => { d.remove(); done(); }, ms);
 		}
 		const store = () => JSON.parse(localStorage.getItem('yamock_data') || '{}');
+		// ?yamock&guest — игрок не вошёл в аккаунт
+		let authed = location.search.indexOf('guest') < 0;
 		window.YaGames = { init: () => Promise.resolve({
 			environment: { i18n: { lang: new URLSearchParams(location.search).get('lang') || 'ru' } },
 			features: {
@@ -212,8 +249,19 @@ body {
 					overlay('Реклама за награду (заглушка)', 1500, () => { callbacks.onRewarded && callbacks.onRewarded(); callbacks.onClose && callbacks.onClose(true); (listeners.game_api_resume || (() => {}))(); });
 				},
 			},
+			feedback: {
+				canReview: () => Promise.resolve({ value: localStorage.getItem('yamock_reviewed') !== '1' }),
+				requestReview: () => new Promise((res) => overlay('Оценка игры (заглушка)', 1500, () => { localStorage.setItem('yamock_reviewed', '1'); res({ feedbackSent: true }); })),
+			},
+			shortcut: {
+				canShowPrompt: () => Promise.resolve({ canShow: localStorage.getItem('yamock_shortcut') !== '1' }),
+				showPrompt: () => new Promise((res) => overlay('Ярлык на рабочий стол (заглушка)', 1500, () => { localStorage.setItem('yamock_shortcut', '1'); res({ outcome: 'accepted' }); })),
+			},
+			auth: {
+				openAuthDialog: () => new Promise((res) => overlay('Вход в Яндекс (заглушка)', 1500, () => { authed = true; res(); })),
+			},
 			getPlayer: () => Promise.resolve({
-				isAuthorized: () => true,
+				isAuthorized: () => authed,
 				setData: (data) => { localStorage.setItem('yamock_data', JSON.stringify(data)); return Promise.resolve(); },
 				getData: () => Promise.resolve(store()),
 			}),
@@ -254,7 +302,7 @@ body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":471680,"index.wasm":39509339},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":474976,"index.wasm":39509339},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
