@@ -106,6 +106,23 @@ body {
 	function push(e) { B.queue.push(e); }
 	B.poll = function () { const q = B.queue; B.queue = []; return JSON.stringify(q); };
 
+	// Яндекс Метрика: номер счётчика из metrika.yandex.ru. 0 — выключена.
+	// Вебвизор и карта кликов выключены: нужны только цели (воронка новичка, турниры, сессии)
+	const METRIKA_ID = 0;
+	if (METRIKA_ID) {
+		(function (m, e, t, r, i, k, a) {
+			m[i] = m[i] || function () { (m[i].a = m[i].a || []).push(arguments); };
+			m[i].l = 1 * new Date();
+			k = e.createElement(t); a = e.getElementsByTagName(t)[0]; k.async = 1; k.src = r; a.parentNode.insertBefore(k, a);
+		})(window, document, 'script', 'https://mc.yandex.ru/metrika/tag.js', 'ym');
+		ym(METRIKA_ID, 'init', { clickmap: false, trackLinks: false, accurateTrackBounce: true, webvisor: false });
+	}
+	// Цель Метрики. С ?goallog в адресе цели пишутся в консоль (проверка без счётчика)
+	B.goal = function (name, params) {
+		try { if (METRIKA_ID && window.ym) ym(METRIKA_ID, 'reachGoal', name, params || undefined); } catch (e) {}
+		if (location.search.indexOf('goallog') >= 0) console.log('[goal]', name, params ? JSON.stringify(params) : '');
+	};
+
 	B.init = async function () {
 		try {
 			if (typeof YaGames === 'undefined') {
@@ -302,7 +319,7 @@ body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":530616,"index.wasm":39509339},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":1714944,"index.wasm":39509339},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
