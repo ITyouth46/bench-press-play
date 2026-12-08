@@ -11,6 +11,16 @@ html, body, #canvas {
 	border: 0;
 }
 
+html, body {
+	/* Требования Яндекс Игр 1.6.1.8, 1.6.2.7, 1.10.2: долгое нажатие и клик не выделяют поле
+	   и не открывают меню, страница не прокручивается и не обновляется свайпом вниз */
+	overscroll-behavior: none;
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-touch-callout: none;
+	-webkit-tap-highlight-color: transparent;
+}
+
 body {
 	color: white;
 	background-color: black;
@@ -92,6 +102,11 @@ body {
 		</style>
 		<!-- SDK Яндекс Игр. На площадке /sdk.js отдаёт сам Яндекс; локально его нет (404) — тогда игра работает без SDK. -->
 		<script src="/sdk.js"></script>
+		<script>
+// Контекстное меню браузера и выделение — ни по правой кнопке, ни по долгому нажатию
+document.addEventListener('contextmenu', (e) => e.preventDefault());
+document.addEventListener('selectstart', (e) => { const t = e.target; if (!(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA'))) e.preventDefault(); });
+		</script>
 		<script>
 /*
  * Мост между игрой (GDScript) и SDK Яндекс Игр.
@@ -319,7 +334,7 @@ body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":1716272,"index.wasm":39509339},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":1717088,"index.wasm":39509339},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
